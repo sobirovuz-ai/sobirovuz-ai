@@ -1,8 +1,8 @@
-name: Generate contribution snake
+name: Update profile assets
 
 on:
   schedule:
-    - cron: "0 */12 * * *"
+    - cron: "0 */6 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -11,16 +11,55 @@ permissions:
   contents: write
 
 jobs:
-  generate:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
+      - name: Keep previous assets as fallback
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: output
+          path: prev
+
       - uses: Platane/snk@v3
         with:
           github_user_name: ${{ github.repository_owner }}
           outputs: |
             dist/snake.svg
             dist/snake-dark.svg?palette=github-dark&color_snake=#3fb950
+
+      - name: Download badges and cards into the repo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          U: ${{ github.repository_owner }}
+        run: |
+          mkdir -p dist
+          get() {
+            if ! curl -fsSL --retry 3 --max-time 40 -o "dist/$1" "$2"; then
+              echo "::warning::could not fetch $1, keeping previous copy"
+              cp "prev/$1" "dist/$1" 2>/dev/null || true
+            fi
+          }
+          INFO=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/users/$U" || echo '{}')
+          FOLLOWERS=$(echo "$INFO" | jq -r '.followers // 0')
+          REPOS=$(echo "$INFO" | jq -r '.public_repos // 0')
+
+          get typing.svg 'https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=24&duration=2800&pause=900&color=3FB950&center=true&vCenter=true&width=700&height=50&lines=Python+%C2%B7+FastAPI+%C2%B7+aiogram+3+%C2%B7+SQLite;Telegram+bots+that+real+people+use;Online+stores+%2B+admin+panels+%2B+bots;From+idea+to+a+live+server'
+          get badge-github.svg 'https://img.shields.io/badge/GitHub-sobirovuz--ai-3fb950?style=for-the-badge&logo=github&logoColor=white&labelColor=21262d'
+          get badge-unibook.svg 'https://img.shields.io/badge/UniBook_UZ-Open_bot-2f6feb?style=for-the-badge&logo=telegram&logoColor=white&labelColor=21262d'
+          get badge-movies.svg 'https://img.shields.io/badge/Movies_UZ-Open_bot-2ea0a0?style=for-the-badge&logo=telegram&logoColor=white&labelColor=21262d'
+          get stat-projects.svg 'https://img.shields.io/badge/Projects_shipped-6-3fb950?labelColor=0d1117'
+          get stat-bots.svg 'https://img.shields.io/badge/Telegram_bots-5-2ea043?labelColor=0d1117'
+          get stat-followers.svg "https://img.shields.io/badge/Followers-${FOLLOWERS}-2f6feb?labelColor=0d1117"
+          get stat-repos.svg "https://img.shields.io/badge/Public_repos-${REPOS}-2f6feb?labelColor=0d1117"
+          get skills.svg 'https://skillicons.dev/icons?i=python,fastapi,sqlite,html,css,js,git,github,linux,vscode&theme=dark&perline=10'
+          get tag-aiogram.svg 'https://img.shields.io/badge/aiogram_3-Telegram_bots-2f6feb?style=flat-square&labelColor=21262d'
+          get tag-sqlalchemy.svg 'https://img.shields.io/badge/SQLAlchemy-async-3fb950?style=flat-square&labelColor=21262d'
+          get tag-ffmpeg.svg 'https://img.shields.io/badge/FFmpeg-HLS_video-2ea0a0?style=flat-square&labelColor=21262d'
+          get tag-payments.svg 'https://img.shields.io/badge/Payments-Click_%C2%B7_Payme-2f6feb?style=flat-square&labelColor=21262d'
+          get streak.svg "https://streak-stats.demolab.com?user=$U&theme=github-dark-blue&hide_border=true&background=0D1117&ring=3FB950&fire=3FB950&currStreakLabel=3FB950&sideLabels=C9D1D9&dates=8B949E"
+          ls -la dist
 
       - uses: crazy-max/ghaction-github-pages@v4
         with:
